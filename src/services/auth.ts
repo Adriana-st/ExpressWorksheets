@@ -9,6 +9,7 @@ import { env } from '../config/env';
 export interface TokenPayload {
   sub: string;   // the user's _id
   email: string;
+  name: string;  // the user's name
 }
 
 export interface PublicUser {
@@ -67,7 +68,7 @@ export class AuthService {
       await user.save();
     }
 
-    return this.createToken({ sub: user._id.toString(), email: user.email });
+    return this.createToken({ sub: user._id.toString(), email: user.email, name: user.name });
   }
 
   async getUserById(id: string): Promise<PublicUser> {
