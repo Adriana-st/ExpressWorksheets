@@ -1,7 +1,20 @@
-import { Request, Response } from 'express';
-import { AuthService } from '../services/auth';
+import { CookieOptions, Request, Response } from 'express';
+import { AuthService, REFRESH_TOKEN_MS } from '../services/auth';
 
 const authService = new AuthService();
+
+const REFRESH_COOKIE = 'refreshToken';
+
+const refreshCookieOptions: CookieOptions = {
+  httpOnly: true,          // JavaScript in the browser cannot read or change it
+  secure: false,           // https only in production
+  sameSite: 'strict',      // localhost:4200 -> localhost:3000 counts as same-site
+  path: '/api/v1/auth',    // only sent to the auth routes (refresh and logout)
+  maxAge: REFRESH_TOKEN_MS,
+};
+
+// clearCookie needs the same options except for maxAge
+const { maxAge, ...clearCookieOptions } = refreshCookieOptions;
 
 export class AuthController {
   /**
@@ -37,7 +50,7 @@ export class AuthController {
    * @openapi
    * /auth/login:
    *   post:
-   *     summary: Log in and receive a JWT
+   *     summary: Log in, receive a JWT and a refresh-token cookie
    *     tags:
    *       - Auth
    *     requestBody:
@@ -48,7 +61,7 @@ export class AuthController {
    *             $ref: '#/components/schemas/LoginInput'
    *     responses:
    *       200:
-   *         description: Logged in, returns { token }
+   *         description: Logged in, returns { token } and sets the refreshToken cookie
    *       400:
    *         description: Validation failed
    *       401:
@@ -58,8 +71,9 @@ export class AuthController {
    */
   login = async (req: Request, res: Response): Promise<void> => {
     const { email, password } = req.body;
-    const token = await authService.login(email, password);
-    res.status(200).json({ token });
+    const { accessToken, refreshToken } = await authService.login(email, password);
+    res.cookie(REFRESH_COOKIE, refreshToken, refreshCookieOptions);
+    res.status(200).json({ token: accessToken });
   };
 
   /**
