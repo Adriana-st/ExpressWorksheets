@@ -78,3 +78,38 @@ Authorization: Bearer {{accessToken}}
 ### W11 Delete with token – expect 200
 DELETE {{endpoint}}/cars/REAL_ID_HERE HTTP/1.1
 Authorization: Bearer {{accessToken}}
+
+###
+# Refresh tokens – run W4 (login) first, then W12 to W15 in order.
+# @no-cookie-jar stops REST Client sending its own remembered cookies,
+# so each test sends exactly the cookie we give it.
+@loginCookie = {{login.response.headers.Set-Cookie}}
+
+### W12 Refresh with the login cookie – expect 200 { token } + a new Set-Cookie
+# The login document in refreshtokens is replaced by a new one
+# @name refresh1
+# @no-cookie-jar
+POST {{endpoint}}/auth/refresh HTTP/1.1
+Cookie: {{loginCookie}}
+
+###
+@newCookie = {{refresh1.response.headers.Set-Cookie}}
+
+### W13 Refresh again with the OLD login cookie – expect 401 (each token works once)
+# @no-cookie-jar
+POST {{endpoint}}/auth/refresh HTTP/1.1
+Cookie: {{loginCookie}}
+
+### W14 Logout with the new cookie – expect 204, Set-Cookie clearing refreshToken, document deleted
+# @no-cookie-jar
+POST {{endpoint}}/auth/logout HTTP/1.1
+Cookie: {{newCookie}}
+
+### W15 Refresh after logout – expect 401 "Invalid or expired refresh token"
+# @no-cookie-jar
+POST {{endpoint}}/auth/refresh HTTP/1.1
+Cookie: {{newCookie}}
+
+### W16 Refresh with no cookie – expect 401 "No refresh token"
+# @no-cookie-jar
+POST {{endpoint}}/auth/refresh HTTP/1.1
